@@ -1,0 +1,6 @@
+- [Titles automatic engine](titles-automatic-engine.md) — evaluateAutomaticTitles reuses missionRulesEngine; fire-and-forget in TrainingContext after saveSession.
+- [FASE 4 mission engine architecture](fase4-mission-engine.md) — missionProgressEngine: session vs login triggers, 5-min cache, UUID-direct upsert, graceful last_evaluated_at fallback.
+- [TrainingContext HMR quirk](trainingcontext-hmr.md) — any import added to TrainingContext.tsx triggers Vite "incompatible" Fast Refresh; restart workflow to clear transient InviteModal error.
+- [Supabase join type cast](supabase-join-cast.md) — Supabase foreign key joins (title:titles(*)) type as array; must cast through `unknown` before target type.
+- [unlockTitle ON CONFLICT pattern](unlock-title-conflict.md) — Do NOT use .throwOnError() before checking error.code; use plain .insert() then check String(error.code ?? "").startsWith("23505").
+- [Session restore must call hydrateStation](session-restore-hydrate.md) — session restore sets config.checklistId but never hydrates the checklist map; must await hydrateStation() or Estacao returns null (blank screen).
