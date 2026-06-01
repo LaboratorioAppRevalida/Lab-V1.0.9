@@ -77,6 +77,7 @@ export default function Estacao() {
     pauseStation,
     resumeStation,
     pausedByName,
+    activeSessionId,
   } = useTraining();
   const { user } = useAuth();
   const userId = user?.id ?? null;
@@ -421,7 +422,7 @@ export default function Estacao() {
             <RatingCard
               partnerName={partnerName ?? "Parceiro"}
               partnerId={partnerId}
-              sessionKey={`${userId}_${partnerId}_${endedAt ?? 0}`}
+              sessionKey={activeSessionId ?? ""}
               raterId={userId}
             />
           </div>
