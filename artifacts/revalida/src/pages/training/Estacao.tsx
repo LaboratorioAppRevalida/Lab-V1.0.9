@@ -869,6 +869,11 @@ function RatingCard({
   const handleSubmit = async () => {
     if (!raterId || !partnerId || rating === 0 || submitted) return;
     setSubmitting(true);
+    console.log(
+      "[RATING_SUBMIT_TRACE] Submitting with session_id:", sessionKey,
+      "for rated_id:", partnerId,
+      "by rater_id:", raterId,
+    );
     const result = await submitRating(sessionKey, raterId, partnerId, rating);
     setSubmitting(false);
     if (!result.ok) {

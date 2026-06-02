@@ -1666,10 +1666,20 @@ export function TrainingProvider({ children }: { children: React.ReactNode }) {
   };
 
   const exitTraining = () => {
-    // Abandon DB session if it was active and not yet ended
+    // Sync DB session to its terminal state before clearing local state.
     const sid = activeSessionIdRef.current;
     const s = statusRef.current;
-    if (sid && s !== "ended" && s !== "idle") {
+    if (sid && s === "ended") {
+      // Session completed normally — ensure the DB row is marked "finished".
+      // finishMultiplayerSession was already called fire-and-forget when the
+      // timer expired (lines ~862, ~1372) but that call may have failed due
+      // to RLS, network latency, or a race with the partner.  Calling it again
+      // here is idempotent (the DB guard .in("status", ACTIVE_STATUSES)
+      // prevents double-finishing) and ensures the row is never left in
+      // "running" status — which would cause createOrGetMultiplayerSession to
+      // return the same stale UUID for the next match between the same pair.
+      finishMultiplayerSession(sid);
+    } else if (sid && s !== "idle") {
       abandonMultiplayerSession(sid);
       const uid = userIdRef.current;
       if (uid) {

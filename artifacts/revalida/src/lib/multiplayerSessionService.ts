@@ -54,6 +54,31 @@ export const ACTIVE_STATUSES: MultiplayerSessionStatus[] = [
 /** Terminal statuses — transitions into these are one-way. */
 const TERMINAL_STATUSES: MultiplayerSessionStatus[] = ["finished", "abandoned"];
 
+/**
+ * Statuses that indicate a stale previous session when seen inside
+ * createOrGetMultiplayerSession.
+ *
+ * The session-restore flow (page-reload recovery) is a completely separate
+ * code path that never calls createOrGetMultiplayerSession.  Therefore, any
+ * row in a status beyond the initial invitation/role-selection phases that is
+ * returned by the unique-conflict fallback path belongs to a previous match —
+ * not the current one — and must be replaced with a fresh row.
+ *
+ * Statuses that are safe to keep (current in-progress match):
+ *   invited | roles_selection | waiting_roles | configuring_station | waiting_start
+ *
+ * Statuses that signal a stale session (finishMultiplayerSession may have
+ * failed, been slow, or not yet called when the next match is established):
+ *   running | paused_disconnect | paused_manual | finished | abandoned
+ */
+const STALE_FOR_REMATCH_STATUSES: MultiplayerSessionStatus[] = [
+  "running",
+  "paused_disconnect",
+  "paused_manual",
+  "finished",
+  "abandoned",
+];
+
 /** Statuses from which a pause is valid (must be actively running). */
 const PAUSABLE_STATUSES: MultiplayerSessionStatus[] = ["running"];
 
@@ -130,15 +155,23 @@ export async function createOrGetMultiplayerSession(
   const row = existing as MultiplayerSessionRow | null;
   if (!row) return null;
 
-  // ── Terminal session guard ────────────────────────────────────────────────
-  // If the existing row is in a terminal state (finished / abandoned) the same
-  // two users are starting a BRAND NEW match. Reusing the old UUID would cause
-  // peer ratings from this session to be linked to the previous session's record
-  // in session_ratings. Delete the stale row and insert a fresh one so every
-  // new match gets its own UUID.
-  if ((TERMINAL_STATUSES as string[]).includes(row.status)) {
+  // ── Stale session guard ───────────────────────────────────────────────────
+  // createOrGetMultiplayerSession is ONLY called after a new match is
+  // established (invite accepted or matchmaking success).  The session-restore
+  // path (page-reload recovery) is a separate useEffect that never reaches
+  // here.  Therefore any row whose status is beyond the initial invitation
+  // phases (invited / roles_selection / waiting_roles / configuring_station /
+  // waiting_start) belongs to a PREVIOUS match and must be replaced so that
+  // every new match gets its own fresh UUID.
+  //
+  // Common stale statuses and why they appear:
+  //   "running"          — finishMultiplayerSession fire-and-forget call failed
+  //                        or was slow, leaving the old row in running state
+  //   "paused_*"         — same as above for a paused mid-session
+  //   "finished"/"abandoned" — terminal rows from a prior session
+  if ((STALE_FOR_REMATCH_STATUSES as string[]).includes(row.status)) {
     console.info(
-      "[multiplayerSessionService] createOrGet: existing session is terminal (%s), replacing with fresh row",
+      "[multiplayerSessionService] createOrGet: existing session is stale (%s), replacing with fresh row",
       row.status,
     );
 
