@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useParams, useLocation } from "wouter";
-import { ChevronLeft, Star, Zap, Flame, BookOpen, Trophy, MapPin, Loader2, UserCircle } from "lucide-react";
+import { ChevronLeft, Zap, Flame, BookOpen, Trophy, MapPin, Loader2, UserCircle } from "lucide-react";
 import { UserAvatar } from "@/components/users/UserAvatar";
 import { motion } from "framer-motion";
 import { fetchPublicProfile, type PublicProfile } from "@/lib/profileService";
@@ -39,21 +39,6 @@ async function fetchExtra(userId: string): Promise<ExtraData> {
   }
 
   return { sessionCount, rankingPosition };
-}
-
-// ── Componente de estrelas ──────────────────────────────────────────────────
-
-function StarRating({ value }: { value: number }) {
-  return (
-    <div className="flex items-center gap-0.5">
-      {[1, 2, 3, 4, 5].map((n) => (
-        <Star
-          key={n}
-          className={`w-4 h-4 ${n <= Math.round(value) ? "text-amber-400 fill-amber-400" : "text-muted-foreground/30"}`}
-        />
-      ))}
-    </div>
-  );
 }
 
 // ── Stat card ───────────────────────────────────────────────────────────────
@@ -118,19 +103,6 @@ export default function PerfilPublico() {
     });
   }, [userId]);
 
-  // Re-carrega o perfil quando uma avaliação for submetida para este usuário
-  useEffect(() => {
-    const handleRatingsUpdated = (e: Event) => {
-      const detail = (e as CustomEvent<{ ratedId: string }>).detail;
-      if (!userId || (detail?.ratedId && detail.ratedId !== userId)) return;
-      Promise.all([fetchPublicProfile(userId), fetchExtra(userId)]).then(([prof, ext]) => {
-        if (prof) { setProfile(prof); setExtra(ext); }
-      });
-    };
-    window.addEventListener("ratings-updated", handleRatingsUpdated);
-    return () => window.removeEventListener("ratings-updated", handleRatingsUpdated);
-  }, [userId]);
-
   if (loading) {
     return (
       <div className="min-h-[100dvh] flex items-center justify-center bg-background">
@@ -159,7 +131,6 @@ export default function PerfilPublico() {
 
   const displayName = profile.display_name?.trim() || profile.name?.trim() || "Usuário";
   const levelInfo = getLevelInfo(profile.xp_total ?? 0);
-  const hasRating = (profile.avg_partner_rating ?? 0) > 0;
 
   return (
     <div className="min-h-[100dvh] bg-background text-foreground">
@@ -205,19 +176,6 @@ export default function PerfilPublico() {
               </div>
             )}
 
-            {hasRating && (
-              <div className="flex items-center gap-2 mt-2">
-                <StarRating value={profile.avg_partner_rating!} />
-                <span className="text-sm font-bold tabular-nums text-amber-600 dark:text-amber-400">
-                  {profile.avg_partner_rating!.toFixed(2)}
-                </span>
-                {profile.total_reviews_count != null && profile.total_reviews_count > 0 && (
-                  <span className="text-xs text-muted-foreground">
-                    ({profile.total_reviews_count} {profile.total_reviews_count === 1 ? "avaliação" : "avaliações"})
-                  </span>
-                )}
-              </div>
-            )}
 
             {/* XP progress bar */}
             <div className="mt-3">
@@ -267,32 +225,6 @@ export default function PerfilPublico() {
             tone="emerald"
           />
         </motion.div>
-
-        {/* RATING DETAIL */}
-        {hasRating && (
-          <motion.div
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.12 }}
-            className="rounded-2xl border border-border/60 bg-card/70 backdrop-blur-md p-5 flex flex-col gap-3 shadow-sm"
-          >
-            <h2 className="text-xs uppercase tracking-wider font-bold text-muted-foreground">
-              Avaliação pelos colegas
-            </h2>
-            <div className="flex items-center gap-4">
-              <span className="text-5xl font-extrabold tabular-nums text-amber-500">
-                {profile.avg_partner_rating!.toFixed(1)}
-              </span>
-              <div className="flex flex-col gap-1">
-                <StarRating value={profile.avg_partner_rating!} />
-                <span className="text-sm text-muted-foreground">
-                  Baseado em {profile.total_reviews_count ?? 0}{" "}
-                  {profile.total_reviews_count === 1 ? "sessão avaliada" : "sessões avaliadas"}
-                </span>
-              </div>
-            </div>
-          </motion.div>
-        )}
 
         {/* MEDALHAS */}
         <motion.div

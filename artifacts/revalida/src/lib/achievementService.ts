@@ -99,7 +99,7 @@ export async function fetchUserAchievements(
  *
  * Post-migration 013: direct INSERT on user_achievements is blocked by RLS
  * for regular users. fn_unlock_achievement() is a SECURITY DEFINER function
- * that validates criteria server-side (streak, sessions count, avg_rating)
+ * that validates criteria server-side (streak, sessions count)
  * before inserting. Idempotent — already-unlocked achievements are silenced.
  */
 export async function unlockAchievement(

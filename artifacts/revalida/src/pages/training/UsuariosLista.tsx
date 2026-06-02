@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Star, Mail, Search, ChevronLeft, Users, Wifi, WifiOff, UserCheck } from "lucide-react";
+import { Mail, Search, ChevronLeft, Users, Wifi, WifiOff, UserCheck } from "lucide-react";
 import { UserAvatar, type UserStatus } from "@/components/users/UserAvatar";
 import { motion, AnimatePresence } from "framer-motion";
 import { useLocation } from "wouter";
@@ -15,15 +15,13 @@ import { supabase } from "@/lib/supabase";
 
 type RealUserData = {
   nome: string;
-  avgRating: number;
-  ratingCount: number;
   estacoes: number;
   avatarUrl: string | null;
 };
 
 /**
  * Busca em paralelo:
- * 1. profiles → nome real (display_name > name) + avg_rating
+ * 1. profiles → nome real (display_name > name)
  * 2. sessions → contagem total por usuário (médico + paciente)
  */
 async function fetchRealUserData(
@@ -39,7 +37,7 @@ async function fetchRealUserData(
   const [profilesResult, sessionsResult] = await Promise.all([
     supabase
       .from("profiles_public")
-      .select("id, name, display_name, avg_rating, rating_count, avatar_url")
+      .select("id, name, display_name, avatar_url")
       .in("id", userIds),
     supabase
       .from("sessions")
@@ -58,16 +56,11 @@ async function fetchRealUserData(
     id: string;
     name: string;
     display_name: string | null;
-    avg_rating: number | null;
-    rating_count: number | null;
     avatar_url: string | null;
   }[]) {
-    // Prioridade: display_name → name → fallback
     const nome = p.display_name?.trim() || p.name?.trim() || "Usuário";
     result[p.id] = {
       nome,
-      avgRating: p.avg_rating ?? 0,
-      ratingCount: p.rating_count ?? 0,
       estacoes: sessionCounts[p.id] ?? 0,
       avatarUrl: p.avatar_url ?? null,
     };
@@ -135,20 +128,6 @@ export default function UsuariosLista() {
     fetchRealUserData(realIds).then(setRealData);
   }, [users]);
 
-  // Re-busca ratings quando uma avaliação é submetida em qualquer aba
-  useEffect(() => {
-    const handleRatingsUpdated = () => {
-      const realIds = users
-        .filter((u) => u.isReal)
-        .map((u) => u.id);
-      if (realIds.length === 0) return;
-      fetchedKeyRef.current = ""; // invalida cache para forçar re-fetch
-      fetchRealUserData(realIds).then(setRealData);
-    };
-    window.addEventListener("ratings-updated", handleRatingsUpdated);
-    return () => window.removeEventListener("ratings-updated", handleRatingsUpdated);
-  }, [users]);
-
   // Filtragem + ordenação (inclui dados reais para busca e tiebreaker)
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -168,12 +147,7 @@ export default function UsuariosLista() {
         if (u.favorito) s += 2;
         return s;
       };
-      const diff = score(b) - score(a);
-      if (diff !== 0) return diff;
-      // Tiebreaker por avaliação (usa dado real quando disponível)
-      const ratingA = a.isReal ? (realData[a.id]?.avgRating ?? 0) : a.nota;
-      const ratingB = b.isReal ? (realData[b.id]?.avgRating ?? 0) : b.nota;
-      return ratingB - ratingA;
+      return score(b) - score(a);
     });
   }, [users, search, realData]);
 
@@ -274,7 +248,6 @@ export default function UsuariosLista() {
           {filtered.map((u, i) => {
             // Dados resolvidos: real > fallback do contexto
             const displayNome = u.isReal ? (realData[u.id]?.nome ?? u.nome) : u.nome;
-            const displayRating = u.isReal ? (realData[u.id]?.avgRating ?? 0) : u.nota;
             const displayEstacoes = u.isReal ? (realData[u.id]?.estacoes ?? u.estacoes) : u.estacoes;
 
             const sl = statusLabel(u);
@@ -315,20 +288,7 @@ export default function UsuariosLista() {
                     )}
                   </div>
                   <div className="flex items-center gap-2 text-xs text-muted-foreground mt-0.5">
-                    {displayRating > 0 ? (
-                      <>
-                        <span className="flex items-center gap-0.5 text-amber-500">
-                          <Star className="w-3 h-3 fill-current" />
-                          <span className="font-bold tabular-nums">{displayRating.toFixed(1)}</span>
-                          {u.isReal && (realData[u.id]?.ratingCount ?? 0) > 0 && (
-                            <span className="text-muted-foreground font-normal ml-0.5">
-                              ({realData[u.id]?.ratingCount})
-                            </span>
-                          )}
-                        </span>
-                        <span className="opacity-60">·</span>
-                      </>
-                    ) : u.isReal && (
+                    {u.isReal && (
                       <>
                         <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 uppercase tracking-wide">
                           Novo

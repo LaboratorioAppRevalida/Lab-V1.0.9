@@ -14,8 +14,6 @@ export interface Profile {
   nivel: number;
   streak_atual: number;
   last_login_date: string | null;
-  avg_rating: number | null;
-  rating_count: number | null;
   avatar_url: string | null;
   is_suspended: boolean;
   suspended_until: string | null;
@@ -27,7 +25,6 @@ export interface Profile {
 /**
  * LGPD-safe public subset of a profile — read from `profiles_public` view.
  * Does NOT include email, phone, birth_date, or administrative columns.
- * Uses intent-revealing names: avg_partner_rating / total_reviews_count.
  */
 export interface PublicProfile {
   id: string;
@@ -39,8 +36,6 @@ export interface PublicProfile {
   streak_atual: number;
   city_uf: string | null;
   country: string | null;
-  avg_partner_rating: number | null;
-  total_reviews_count: number | null;
   created_at: string;
 }
 
@@ -80,7 +75,7 @@ export async function fetchPublicProfile(userId: string): Promise<PublicProfile 
   const { data, error } = await supabase
     .from("profiles_public")
     .select(
-      "id, name, display_name, nivel, avatar_url, xp_total, streak_atual, city_uf, country, avg_partner_rating, total_reviews_count, created_at",
+      "id, name, display_name, nivel, avatar_url, xp_total, streak_atual, city_uf, country, created_at",
     )
     .eq("id", userId)
     .maybeSingle();

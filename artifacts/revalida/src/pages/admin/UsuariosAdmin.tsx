@@ -203,10 +203,6 @@ function UserRow({
         <div className="flex items-center gap-3 mt-0.5 text-xs text-muted-foreground">
           <span>Nv. {user.nivel}</span>
           <span>{user.xp_total.toLocaleString("pt-BR")} XP</span>
-          <span className="flex items-center gap-0.5">
-            <Star className="w-3 h-3 text-amber-400 fill-amber-400" />
-            {user.avg_rating != null ? user.avg_rating.toFixed(1) : "—"}
-          </span>
           <span>{user.sessionCount} est.</span>
           <span className="hidden sm:inline">{fmt(user.created_at)}</span>
         </div>

@@ -106,8 +106,6 @@ export async function adminResetMetrics(userId: string): Promise<boolean> {
       nivel: 1,
       streak_atual: 0,
       last_login_date: null,
-      avg_rating: null,
-      rating_count: 0,
       updated_at: new Date().toISOString(),
     })
     .eq("id", userId);
@@ -119,12 +117,7 @@ export async function adminResetMetrics(userId: string): Promise<boolean> {
     .delete()
     .eq("user_id", userId);
 
-  const { error: ratingsErr } = await supabase
-    .from("session_ratings")
-    .delete()
-    .eq("rated_id", userId);
-
-  return !sessErr && !ratingsErr;
+  return !sessErr;
 }
 
 export async function adminSuspendUser(

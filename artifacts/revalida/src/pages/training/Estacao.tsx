@@ -18,7 +18,6 @@ import {
   CheckCheck,
   Trophy,
   PartyPopper,
-  Star,
   PauseCircle,
   PlayCircle,
 } from "lucide-react";
@@ -27,7 +26,6 @@ import { useAuth } from "@/contexts/AuthContext";
 import { trackEvent } from "@/lib/analyticsService";
 import { useTraining, type PepResposta } from "@/contexts/TrainingContext";
 import { ConnectionBanner } from "@/components/training/ConnectionBanner";
-import { submitRating } from "@/lib/ratingService";
 import { StationTimer } from "@/components/training/StationTimer";
 import { ConnectionBadge } from "@/components/training/ConnectionBadge";
 import { useAlertPreference } from "@/hooks/useAlertPreference";
@@ -415,18 +413,6 @@ export default function Estacao() {
             </motion.div>
           )}
         </AnimatePresence>
-
-        {/* CARD DE AVALIAÇÃO — apenas para sessões multiplayer reais após encerramento */}
-        {ended && partnerId && !partnerId.startsWith("u-") && !isSolo && (
-          <div className="mb-4">
-            <RatingCard
-              partnerName={partnerName ?? "Parceiro"}
-              partnerId={partnerId}
-              sessionKey={activeSessionId ?? ""}
-              raterId={userId}
-            />
-          </div>
-        )}
 
         <Tabs value={tab} onValueChange={(v) => setTab(v as typeof tab)}>
           <TabsList className="w-full grid grid-cols-3 h-12 rounded-xl backdrop-blur-md bg-card/60 border border-border/60 p-1">
@@ -845,107 +831,6 @@ function PacientePep({
         </div>
       </div>
     </div>
-  );
-}
-
-// ── RatingCard ─────────────────────────────────────────────────────────────────
-
-function RatingCard({
-  partnerName,
-  partnerId,
-  sessionKey,
-  raterId,
-}: {
-  partnerName: string;
-  partnerId: string;
-  sessionKey: string;
-  raterId: string | null;
-}) {
-  const [rating, setRating] = useState(0);
-  const [hovered, setHovered] = useState(0);
-  const [submitted, setSubmitted] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
-
-  const handleSubmit = async () => {
-    if (!raterId || !partnerId || rating === 0 || submitted) return;
-    setSubmitting(true);
-    console.log(
-      "[RATING_SUBMIT_TRACE] Submitting with session_id:", sessionKey,
-      "for rated_id:", partnerId,
-      "by rater_id:", raterId,
-    );
-    const result = await submitRating(sessionKey, raterId, partnerId, rating);
-    setSubmitting(false);
-    if (!result.ok) {
-      // Keep submitted=false so the user can retry
-      toast.error("Não foi possível enviar a avaliação. Tente novamente.");
-    } else {
-      setSubmitted(true);
-      // Sinaliza para todos os componentes que exibem ratings que recarreguem
-      window.dispatchEvent(
-        new CustomEvent("ratings-updated", { detail: { ratedId: partnerId } }),
-      );
-    }
-  };
-
-  if (submitted) {
-    return (
-      <motion.div
-        initial={{ opacity: 0, scale: 0.96 }}
-        animate={{ opacity: 1, scale: 1 }}
-        className="rounded-2xl border border-emerald-300/40 bg-emerald-500/10 p-4 flex items-center gap-3"
-      >
-        <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-300 shrink-0" />
-        <p className="text-sm font-semibold text-emerald-700 dark:text-emerald-200">
-          Avaliação enviada! Obrigado.
-        </p>
-      </motion.div>
-    );
-  }
-
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 6 }}
-      animate={{ opacity: 1, y: 0 }}
-      className="rounded-2xl border border-border/60 bg-card/80 backdrop-blur-md p-5 flex flex-col gap-3 shadow-sm"
-    >
-      <div className="flex items-center gap-2">
-        <Star className="w-4 h-4 text-amber-500 fill-amber-500" />
-        <h3 className="font-bold text-sm uppercase tracking-wider text-muted-foreground">
-          Avaliar {partnerName}
-        </h3>
-      </div>
-      <p className="text-xs text-muted-foreground -mt-1">
-        Como foi a interação com este colega? (0–5 estrelas)
-      </p>
-      <div className="flex gap-0.5">
-        {[1, 2, 3, 4, 5].map((star) => (
-          <button
-            key={star}
-            onMouseEnter={() => setHovered(star)}
-            onMouseLeave={() => setHovered(0)}
-            onClick={() => setRating(star)}
-            className="p-1 rounded-lg hover:scale-110 transition-transform"
-          >
-            <Star
-              className={`w-8 h-8 transition-colors ${
-                star <= (hovered || rating)
-                  ? "text-amber-500 fill-amber-500"
-                  : "text-muted-foreground/25"
-              }`}
-            />
-          </button>
-        ))}
-      </div>
-      <Button
-        onClick={handleSubmit}
-        disabled={rating === 0 || submitting}
-        size="sm"
-        className="rounded-xl self-start h-9 px-5"
-      >
-        {submitting ? "Enviando…" : "Enviar avaliação"}
-      </Button>
-    </motion.div>
   );
 }
 
