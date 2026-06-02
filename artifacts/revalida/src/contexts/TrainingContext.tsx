@@ -804,6 +804,11 @@ export function TrainingProvider({ children }: { children: React.ReactNode }) {
     manager.onPartnerConfigured((cfg) => {
       if (isRestoringSessionRef.current) return;
       setConfig({ checklistId: cfg.checklistId, tempoMin: cfg.tempoMin });
+      // Pre-load checklist so getActiveChecklist() is populated when Estacao
+      // mounts. Without this, the médico sees a blank screen until hard refresh
+      // because checklistDetailMapRef is empty and the station guard
+      // `if (!checklist || !role) return null` short-circuits the render.
+      void hydrateStation(cfg.checklistId);
       // Persist checklist info for recovery
       const sid = activeSessionIdRef.current;
       if (sid) {
@@ -1689,6 +1694,13 @@ export function TrainingProvider({ children }: { children: React.ReactNode }) {
     }
 
     manager.endSession();
+    // Full local reset: clears watchdog, anti-thrash timers, partner-disconnect
+    // flags, and explicitly re-tracks "available" in Supabase Presence.
+    // Without this, the user can appear stuck as "Ocupado/Em sessão" in the
+    // lobby until the next heartbeat fires (~5 s) because endSession() alone
+    // may silently skip track() if the channel was momentarily disconnected
+    // during the session teardown.
+    manager.resetMultiplayerState();
     setMockOutgoingInviteName(null);
 
     setPartnerId(null);

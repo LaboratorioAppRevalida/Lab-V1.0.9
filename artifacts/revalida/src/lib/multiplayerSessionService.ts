@@ -127,7 +127,61 @@ export async function createOrGetMultiplayerSession(
     return null;
   }
 
-  return (existing as MultiplayerSessionRow) ?? null;
+  const row = existing as MultiplayerSessionRow | null;
+  if (!row) return null;
+
+  // ── Terminal session guard ────────────────────────────────────────────────
+  // If the existing row is in a terminal state (finished / abandoned) the same
+  // two users are starting a BRAND NEW match. Reusing the old UUID would cause
+  // peer ratings from this session to be linked to the previous session's record
+  // in session_ratings. Delete the stale row and insert a fresh one so every
+  // new match gets its own UUID.
+  if ((TERMINAL_STATUSES as string[]).includes(row.status)) {
+    console.info(
+      "[multiplayerSessionService] createOrGet: existing session is terminal (%s), replacing with fresh row",
+      row.status,
+    );
+
+    // Delete the terminal row so the unique constraint on session_code is freed.
+    await supabase.from("multiplayer_sessions").delete().eq("id", row.id);
+
+    // Insert a fresh row. If the partner wins the race first, fall back to
+    // fetching the row they just created (same logic as the original path).
+    const { data: fresh, error: freshErr } = await supabase
+      .from("multiplayer_sessions")
+      .insert({
+        session_code: sessionCode,
+        host_user_id: hostId,
+        guest_user_id: guestId,
+        status: "invited",
+        current_phase: "invited",
+        host_connected: true,
+        guest_connected: true,
+      })
+      .select()
+      .maybeSingle();
+
+    if (fresh) return fresh as MultiplayerSessionRow;
+
+    // Partner beat us to the insert — fetch their row
+    const isFreshUniqueViolation =
+      freshErr?.code === "23505" || freshErr?.message?.includes("unique");
+    if (!isFreshUniqueViolation) {
+      console.warn("[multiplayerSessionService] createOrGet fresh insert error:", freshErr?.message);
+      return null;
+    }
+
+    const { data: partnerRow } = await supabase
+      .from("multiplayer_sessions")
+      .select("*")
+      .eq("session_code", sessionCode)
+      .maybeSingle();
+
+    return (partnerRow as MultiplayerSessionRow) ?? null;
+  }
+
+  // Active session — return as-is (same match, mid-flow recovery)
+  return row;
 }
 
 /**
